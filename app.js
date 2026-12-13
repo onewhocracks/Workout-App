@@ -44,7 +44,8 @@
     if (!hud) return;
     const now = new Date(), plan = T.normalize(state.settings.trainingWindow);
     const { current, today, status } = T.getWindow(plan, state.sessions, C, now);
-    const routine = current?.type === 'cardio' ? 'Cardio' : nextRoutine();
+    const activeWeights = state.draft && !C.isCardio(state.draft) ? state.draft.routine : null;
+    const routine = current?.type === 'cardio' ? 'Cardio' : activeWeights || nextRoutine();
     const todayText = today?.logged ? `${trainingTypes[today.type]} logged today` : today && +now >= today.end ? `Today’s ${today.type} window closed` : !today ? 'Rest day today' : '';
     const key = JSON.stringify([plan, current?.date, current?.start, current?.end, todayText, status, routine, state.draft?.routine, C.dayKey(now)]);
     if (windowKey !== key) {
