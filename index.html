@@ -4,8 +4,8 @@
 <meta name="theme-color" content="#080808"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Your four-day split, gym calendar, and personal training journal.">
-<link rel="manifest" href="manifest.json?v=4.9"><link rel="icon" href="icons/icon-yellow-192.png"><link rel="apple-touch-icon" href="icons/icon-yellow-192.png">
-<link rel="stylesheet" href="styles.css?v=4.9"><title>Gym Companion</title>
+<link rel="manifest" href="manifest.json?v=4.10"><link rel="icon" href="icons/icon-yellow-192.png"><link rel="apple-touch-icon" href="icons/icon-yellow-192.png">
+<link rel="stylesheet" href="styles.css?v=4.10"><title>Gym Companion</title>
 </head><body>
 <header class="app-header"><a href="#today" class="brand" aria-label="Gym Companion home"><span class="brand-mark">G<span>•</span></span><span>GYM <b>COMPANION</b></span></a><span id="connection" class="connection">On your device</span></header>
 <div id="storage-warning" class="warning" hidden></div>
@@ -42,5 +42,19 @@
     <div class="dialog-actions"><button type="button" class="secondary" data-action="window-cancel">Cancel</button><button type="submit" class="primary">Save schedule</button></div>
   </form>
 </dialog>
-<script src="workouts.js?v=4.9"></script><script src="core.js?v=4.9"></script><script src="recovery.js?v=4.9"></script><script src="body-model.js?v=4.9"></script><script src="recovery-view.js?v=4.9"></script><script src="training-window.js?v=4.9"></script><script src="app.js?v=4.9"></script>
+<dialog id="reminder-dialog" aria-labelledby="reminder-title">
+  <form>
+    <h2 id="reminder-title">Phone reminders</h2>
+    <p class="muted small">Get an alert when your cardio or weights window opens and before it closes if you still need to log it. The service receives your schedule and today’s completion status. Save workouts online so reminders can update.</p>
+    <div class="reminder-fields">
+      <label>Reminder service URL<input name="service" type="url" placeholder="https://…" required></label>
+      <label>Setup code<input name="code" type="password" autocomplete="off" maxlength="128"></label>
+      <label>Warn me before closing (minutes)<input name="lead" type="number" min="5" max="120" value="30" required></label>
+    </div>
+    <p role="status" class="muted small"></p>
+    <div class="reminder-actions"><button type="button" class="secondary" data-reminder-test hidden>Send a test</button><button type="button" class="secondary" data-reminder-disable hidden>Turn off</button></div>
+    <div class="dialog-actions"><button type="button" class="secondary" data-reminder-close>Close</button><button type="submit" class="primary">Enable phone reminders</button></div>
+  </form>
+</dialog>
+<script src="workouts.js?v=4.10"></script><script src="core.js?v=4.10"></script><script src="recovery.js?v=4.10"></script><script src="body-model.js?v=4.10"></script><script src="recovery-view.js?v=4.10"></script><script src="training-window.js?v=4.10"></script><script src="phone-reminders.js?v=4.10"></script><script src="app.js?v=4.10"></script>
 </body></html>

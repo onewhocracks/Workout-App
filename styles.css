@@ -50,6 +50,14 @@
 .training-window[data-status=open]{--window-color:#6ce2b8}
 .window-heading,.window-main,.window-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .window-heading h2{font-size:17px}
+.window-tools{display:flex;align-items:center;gap:5px}
+#reminder-dialog{max-height:calc(100dvh - 24px);overflow:auto}
+.reminder-fields{display:grid;gap:10px;margin-top:14px}
+.reminder-fields label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.reminder-fields input{width:100%;font-size:16px}
+.reminder-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#reminder-dialog .dialog-actions{margin-top:12px;flex-wrap:wrap}
+@media(max-width:390px){.window-heading h2{font-size:15px}.window-tools{gap:2px}.window-tools .window-edit{font-size:11px}}
 .window-edit{padding:0 4px;min-height:44px;border-color:transparent;background:transparent;color:var(--muted);font-size:12px}
 .window-main{padding:11px 0 15px;align-items:end}
 .window-event,.window-clock{display:grid;gap:5px;min-width:0}

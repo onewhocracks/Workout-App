@@ -10,6 +10,7 @@
   let blocked=false,state=load(),selectedDate=C.dayKey(),month=new Date(new Date().getFullYear(),new Date().getMonth(),1),startDate=C.dayKey(),toastTimeout,installPrompt;
   let rest={end:0,remaining:0,paused:false},restInterval;
   let plateCalc=null;
+  let phoneReminders;
   function warning(message){const el=$('#storage-warning');el.hidden=false;el.textContent=message}
   function load(){
     try{const raw=localStorage.getItem(KEY);if(raw){const s=C.validateBackup(JSON.parse(raw),W);s.settings={autoRest:s.settings?.autoRest!==false,trainingWindow:T.normalize(s.settings?.trainingWindow)};s.legacyDrafts??={};C.upgradeDraft(s.draft,W);return s}
@@ -18,7 +19,7 @@
   }
   function save(){
     if(blocked)return false;
-    try{const prior=localStorage.getItem(KEY);if(prior&&!JSON.parse(prior).flexRevision&&!localStorage.getItem(SAFETY_KEY))localStorage.setItem(SAFETY_KEY,prior);state.flexRevision=1;localStorage.setItem(KEY,JSON.stringify(state));$('#storage-warning').hidden=true;return true}
+    try{const prior=localStorage.getItem(KEY);if(prior&&!JSON.parse(prior).flexRevision&&!localStorage.getItem(SAFETY_KEY))localStorage.setItem(SAFETY_KEY,prior);state.flexRevision=1;localStorage.setItem(KEY,JSON.stringify(state));$('#storage-warning').hidden=true;phoneReminders?.sync();return true}
     catch(e){warning('Your browser could not save this change. Keep this page open and export a backup from More.');return false}
   }
   function toast(message){clearTimeout(toastTimeout);$('#toast').textContent=message;$('#toast').hidden=false;toastTimeout=setTimeout(()=>$('#toast').hidden=true,3600)}
@@ -36,6 +37,16 @@
   function sessionRow(s){return `<button class="session-row" style="--tone:${tones[s.routine]}" data-action="detail" data-id="${esc(s.id)}"><span class="session-icon">${C.isCardio(s)?'C':s.routine.replace('Upper','U').replace('Lower','L')}</span><span class="row-body"><strong>${s.routine}</strong><p>${fmt(s.date)} · ${C.isCardio(s)?C.cardioMinutes(s)+' min':C.completed(s)+'/18 sets'} · ${moods[s.moodIn]?.[0]||'—'} → ${moods[s.moodOut]?.[0]||'—'}</p></span><span class="row-end">${difficultyTag(s.difficulty)}<br><span class="muted">View →</span></span></button>`}
   function weekStart(){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d}
   const trainingTypes = { weights: 'Weights', cardio: 'Cardio', rest: 'Rest' };
+  function reminderSnapshot() {
+    const today = C.dayKey();
+    const logged = new Set();
+    for (const session of state.sessions) {
+      if (session.date !== today || !session.finishedAt) continue;
+      const cardio = C.isCardio(session);
+      if (cardio ? C.cardioMinutes(session) : C.completed(session)) logged.add(`${today}:${cardio ? 'cardio' : 'weights'}`);
+    }
+    return { plan: T.normalize(state.settings.trainingWindow), zone: Intl.DateTimeFormat().resolvedOptions().timeZone, logged: [...logged].sort() };
+  }
   const clockTime = time => new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   const clockDay = time => new Date(time).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   let windowKey, windowInterval;
@@ -54,7 +65,7 @@
       const opensToday = current?.date === C.dayKey(now);
       const startButton = current && (opensToday || resume) ? `<button class="primary" data-action="${resume ? 'resume' : 'start'}" data-routine="${routine}" data-date="${C.dayKey(now)}">${resume ? 'Resume' : 'Start'} ${routine} ↗</button>` : '';
       hud.dataset.status = status;
-      hud.innerHTML = `<div class="window-heading"><h2>Workout window</h2><button class="window-edit" data-action="window-edit">Edit schedule</button></div>
+      hud.innerHTML = `<div class="window-heading"><h2>Workout window</h2><div class="window-tools"><button class="window-edit" data-action="reminders-open">Reminders</button><button class="window-edit" data-action="window-edit">Edit schedule</button></div></div>
         ${current ? `<div class="window-main"><div class="window-event"><span class="window-type" data-kind="${current.type}"><i></i>${trainingTypes[current.type]}</span><strong>${routine === 'Cardio' ? 'Cardio session' : routine}</strong><span>${clockDay(current.start)} · ${clockTime(current.start)}–${clockTime(current.end)}</span></div><div class="window-clock"><span>${status === 'open' ? 'Closes in' : 'Opens in'}</span><div><small data-window-days hidden></small><strong role="timer" aria-live="off" data-window-clock></strong></div></div></div><div class="window-track" aria-hidden="true"><span></span></div>` : '<p class="window-idle">No upcoming workouts on your weekly schedule.</p>'}
         <div class="window-week" role="list" aria-label="Weekly schedule">${plan.days.map((type, index) => `<span role="listitem" data-kind="${type}" ${index === (now.getDay() + 6) % 7 ? 'aria-current="date"' : ''} aria-label="${T.DAYS[index]}, ${trainingTypes[type]}" title="${T.DAYS[index]} · ${trainingTypes[type]}">${T.DAYS[index].slice(0, 2)}<i></i></span>`).join('')}</div>
         <div class="window-footer"><span>${todayText || (status === 'open' ? 'Window open' : 'Scheduled for today')}</span>${startButton}</div>`;
@@ -226,6 +237,7 @@
       if(a==='start')return await start(b.dataset.routine,b.dataset.date||startDate);
       if(a==='resume')return go('session');
       if(a==='window-edit')return editTrainingWindow();
+      if(a==='reminders-open')return phoneReminders.open();
       if(a==='window-cancel')return $('#window-dialog').close();
       if(a==='cardio-activity'&&d&&C.isCardio(d)){d.activeCardio=Number(b.dataset.index);save();$('#cardio-activity-panel').innerHTML=cardioActivityPanel(d);return}
       if(a==='cardio-complete'&&d&&C.isCardio(d)){C.toggleCardio(d,d.activeCardio);save();$('#cardio-activity-panel').innerHTML=cardioActivityPanel(d);return}
@@ -313,8 +325,9 @@
   function connection(){const el=$('#connection');el.textContent=navigator.onLine?'On your device':'Offline';el.title='Workout data is saved locally in this browser.'}
   window.addEventListener('online',connection);window.addEventListener('offline',connection);document.addEventListener('visibilitychange',()=>{if(!$('#timer').hidden)tickRest();if(!document.hidden)updateTrainingWindow()});
   // Avoid overwriting a newer session from another tab with this tab's stale state.
-  window.addEventListener('storage',event=>{if(event.key===KEY){try{state=event.newValue?C.validateBackup(JSON.parse(event.newValue),W):C.emptyState();state.settings??={autoRest:true};state.legacyDrafts??={};C.upgradeDraft(state.draft,W);render();toast('Updated from another open tab.')}catch{warning('Data changed in another tab and could not be read. Export your data before reloading.');blocked=true}}});
+  window.addEventListener('storage',event=>{if(event.key===KEY){try{state=event.newValue?C.validateBackup(JSON.parse(event.newValue),W):C.emptyState();state.settings??={autoRest:true};state.legacyDrafts??={};C.upgradeDraft(state.draft,W);render();phoneReminders?.sync();toast('Updated from another open tab.')}catch{warning('Data changed in another tab and could not be read. Export your data before reloading.');blocked=true}}});
   if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{console.info('Offline support unavailable in this browser context.')})});
+  phoneReminders = window.GymPhoneReminders.mount({ snapshot: reminderSnapshot, toast });
   connection();render();
 })();
 

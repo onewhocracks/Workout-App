@@ -1,0 +1,11 @@
+{
+  "name": "gym-companion-reminders",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "keys": "web-push generate-vapid-keys --json"
+  },
+  "dependencies": { "web-push": "^3.6.7" },
+  "devDependencies": { "wrangler": "^4.0.0" }
+}

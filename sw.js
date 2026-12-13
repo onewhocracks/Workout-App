@@ -1,7 +1,26 @@
-const CACHE='gym-companion-v4-9';
-const ASSETS=['./','./index.html','./styles.css?v=4.9','./workouts.js?v=4.9','./core.js?v=4.9','./recovery.js?v=4.9','./body-model.js?v=4.9','./recovery-view.js?v=4.9','./training-window.js?v=4.9','./app.js?v=4.9','./manifest.json?v=4.9','./icons/icon-yellow-192.png','./icons/icon-yellow-512.png'];
+const CACHE='gym-companion-v4-10';
+const ASSETS=['./','./index.html','./styles.css?v=4.10','./workouts.js?v=4.10','./core.js?v=4.10','./recovery.js?v=4.10','./body-model.js?v=4.10','./recovery-view.js?v=4.10','./training-window.js?v=4.10','./phone-reminders.js?v=4.10','./app.js?v=4.10','./manifest.json?v=4.10','./icons/icon-yellow-192.png','./icons/icon-yellow-512.png'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(asset=>new Request(asset,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('gym-companion-')||k.startsWith('workout-companion-'))&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('push', event => {
+  let message;
+  try { message = event.data?.json(); } catch { return; }
+  if (typeof message?.title !== 'string' || typeof message.body !== 'string') return;
+  event.waitUntil(self.registration.showNotification(message.title, {
+    body: message.body, tag: message.tag,
+    icon: new URL('icons/icon-yellow-192.png', self.registration.scope).href
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const url = new URL('./#today', self.registration.scope).href;
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const app = windows.find(client => client.url.startsWith(self.registration.scope));
+    if (app) { await app.navigate(url); await app.focus(); }
+    else await self.clients.openWindow(url);
+  })());
+});
 self.addEventListener('fetch',event=>{
   const request=event.request,url=new URL(request.url);
   if(request.method!=='GET'||url.origin!==self.location.origin)return;

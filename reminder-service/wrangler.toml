@@ -1,0 +1,16 @@
+name = "gym-companion-reminders"
+main = "worker.mjs"
+compatibility_date = "2026-12-12"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+APP_ORIGIN = "https://onewhocracks.github.io"
+VAPID_SUBJECT = "https://onewhocracks.github.io/Workout-App/"
+
+[[durable_objects.bindings]]
+name = "REMINDERS"
+class_name = "PhoneReminders"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PhoneReminders"]
