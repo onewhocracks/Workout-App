@@ -1,7 +1,7 @@
 /* Gym Companion: browser-local sessions; no account or cloud data required. */
 (() => {
   'use strict';
-  const C=window.GymCore,W=window.WORKOUTS,KEY='gymCompanion_v4',SAFETY_KEY='gymCompanion_before_flex_v1';
+  const C=window.GymCore,W=window.WORKOUTS,T=window.GymTrainingWindow,KEY='gymCompanion_v4',SAFETY_KEY='gymCompanion_before_flex_v1';
   const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const tones={'Upper A':'var(--upper-a)','Lower A':'var(--lower-a)','Upper B':'var(--upper-b)','Lower B':'var(--lower-b)','Cardio':'var(--accent)'};
   const moods={rough:['😫','Rough'],okay:['😐','Okay'],great:['😄','Great']};
@@ -12,7 +12,7 @@
   let plateCalc=null;
   function warning(message){const el=$('#storage-warning');el.hidden=false;el.textContent=message}
   function load(){
-    try{const raw=localStorage.getItem(KEY);if(raw){const s=C.validateBackup(JSON.parse(raw),W);s.settings={autoRest:s.settings?.autoRest!==false};s.legacyDrafts??={};C.upgradeDraft(s.draft,W);return s}
+    try{const raw=localStorage.getItem(KEY);if(raw){const s=C.validateBackup(JSON.parse(raw),W);s.settings={autoRest:s.settings?.autoRest!==false,trainingWindow:T.normalize(s.settings?.trainingWindow)};s.legacyDrafts??={};C.upgradeDraft(s.draft,W);return s}
       const old=localStorage.getItem('gymUpperLowerPWA_v3');return old?C.migrateLegacy(JSON.parse(old),W):C.emptyState();
     }catch(e){blocked=true;warning('Your saved data could not be opened. It has been kept intact. Use More → Export stored data, or import a valid backup to recover.');return C.emptyState()}
   }
@@ -35,10 +35,51 @@
   function routineCards(date=C.dayKey()){return `<div class="routine-grid">${C.ROUTINES.map(k=>`<article class="routine-card ${k==='Cardio'?'cardio-tile':''}" style="--tone:${tones[k]}"><h3>${k}</h3><p>${esc(routineDescription(k))}</p><div class="card-bottom"><span>${k==='Cardio'?'Speed 0.0–10.0 · log your minutes':'6 exercises · 18 sets'}</span><button data-action="start" data-date="${date}" data-routine="${k}">${state.draft?.routine===k?'Resume':'Start'} ↗</button></div></article>`).join('')}</div>`}
   function sessionRow(s){return `<button class="session-row" style="--tone:${tones[s.routine]}" data-action="detail" data-id="${esc(s.id)}"><span class="session-icon">${C.isCardio(s)?'C':s.routine.replace('Upper','U').replace('Lower','L')}</span><span class="row-body"><strong>${s.routine}</strong><p>${fmt(s.date)} · ${C.isCardio(s)?C.cardioMinutes(s)+' min':C.completed(s)+'/18 sets'} · ${moods[s.moodIn]?.[0]||'—'} → ${moods[s.moodOut]?.[0]||'—'}</p></span><span class="row-end">${difficultyTag(s.difficulty)}<br><span class="muted">View →</span></span></button>`}
   function weekStart(){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d}
+  const trainingTypes = { weights: 'Weights', cardio: 'Cardio', rest: 'Rest' };
+  const clockTime = time => new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const clockDay = time => new Date(time).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  let windowKey, windowInterval;
+  function updateTrainingWindow() {
+    const hud = $('#training-window');
+    if (!hud) return;
+    const now = new Date(), plan = T.normalize(state.settings.trainingWindow);
+    const { current, today, status } = T.getWindow(plan, state.sessions, C, now);
+    const routine = current?.type === 'cardio' ? 'Cardio' : nextRoutine();
+    const todayText = today?.logged ? `${trainingTypes[today.type]} logged today` : today && +now >= today.end ? `Today’s ${today.type} window closed` : !today ? 'Rest day today' : '';
+    const key = JSON.stringify([plan, current?.date, current?.start, current?.end, todayText, status, routine, state.draft?.routine, C.dayKey(now)]);
+    if (windowKey !== key) {
+      windowKey = key;
+      const resume = state.draft?.routine === routine;
+      const opensToday = current?.date === C.dayKey(now);
+      const startButton = current && (opensToday || resume) ? `<button class="primary" data-action="${resume ? 'resume' : 'start'}" data-routine="${routine}" data-date="${C.dayKey(now)}">${resume ? 'Resume' : 'Start'} ${routine} ↗</button>` : '';
+      hud.dataset.status = status;
+      hud.innerHTML = `<div class="window-heading"><h2>Workout window</h2><button class="window-edit" data-action="window-edit">Edit schedule</button></div>
+        ${current ? `<div class="window-main"><div class="window-event"><span class="window-type" data-kind="${current.type}"><i></i>${trainingTypes[current.type]}</span><strong>${routine === 'Cardio' ? 'Cardio session' : routine}</strong><span>${clockDay(current.start)} · ${clockTime(current.start)}–${clockTime(current.end)}</span></div><div class="window-clock"><span>${status === 'open' ? 'Closes in' : 'Opens in'}</span><div><small data-window-days hidden></small><strong role="timer" aria-live="off" data-window-clock></strong></div></div></div><div class="window-track" aria-hidden="true"><span></span></div>` : '<p class="window-idle">No upcoming workouts on your weekly schedule.</p>'}
+        <div class="window-week" role="list" aria-label="Weekly schedule">${plan.days.map((type, index) => `<span role="listitem" data-kind="${type}" ${index === (now.getDay() + 6) % 7 ? 'aria-current="date"' : ''} aria-label="${T.DAYS[index]}, ${trainingTypes[type]}" title="${T.DAYS[index]} · ${trainingTypes[type]}">${T.DAYS[index].slice(0, 2)}<i></i></span>`).join('')}</div>
+        <div class="window-footer"><span>${todayText || (status === 'open' ? 'Window open' : 'Scheduled for today')}</span>${startButton}</div>`;
+    }
+    if (!current) return;
+    const { days, time } = T.formatClock((status === 'open' ? current.end : current.start) - now);
+    hud.querySelector('[data-window-clock]').textContent = time;
+    const dayCount = hud.querySelector('[data-window-days]');
+    dayCount.hidden = !days;
+    dayCount.textContent = `${days}d`;
+    const elapsed = status === 'open' ? (now - current.start) / (current.end - current.start) : 0;
+    hud.querySelector('.window-track span').style.width = `${Math.max(0, Math.min(100, 100 * (1 - elapsed)))}%`;
+  }
+  function editTrainingWindow() {
+    const plan = T.normalize(state.settings.trainingWindow);
+    $('#window-days').innerHTML = T.DAYS.map((name, index) => `<label>${name}<select name="day${index}">${T.TYPES.map(type => `<option value="${type}" ${type === plan.days[index] ? 'selected' : ''}>${trainingTypes[type]}</option>`).join('')}</select></label>`).join('');
+    $('#window-start').value = plan.start;
+    $('#window-end').value = plan.end;
+    $('#window-error').textContent = '';
+    $('#window-dialog').showModal();
+  }
   function home(){
     const week=weekStart(),weekKey=C.dayKey(week),thisMonth=C.dayKey().slice(0,7),sessions=sorted(),next=state.draft?.routine||nextRoutine();
     return `${head(new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}),'Make time for stronger.', 'Your training, one day at a time.')}
-      <div class="hero"><div><span class="eyebrow">${state.draft?'IN PROGRESS':'NEXT IN YOUR SPLIT'}</span><h2>${next}</h2><p class="muted small">${esc(routineDescription(next))}${next==='Cardio'?'':' · 6 exercises · 3 sets each'}</p></div><button class="primary" data-action="${state.draft?'resume':'start'}" data-date="${C.dayKey()}" data-routine="${next}">${state.draft?'Resume workout':'Let’s train'} ↗</button></div>
+      <section id="training-window" class="training-window" aria-label="Workout window timer"></section>
+      ${state.draft ? `<div class="hero"><div><span class="eyebrow">IN PROGRESS</span><h2>${next}</h2><p class="muted small">${esc(routineDescription(next))}</p></div><button class="primary" data-action="resume">Resume workout ↗</button></div>` : ''}
       <div class="stats"><div class="stat"><strong>${C.uniqueDays(sessions.filter(s=>s.date>=weekKey&&!C.isCardio(s)))}<span style="display:inline;font-size:13px"> / 4</span></strong><span>Strength days this week</span></div><div class="stat"><strong>${C.uniqueDays(sessions.filter(s=>s.date.startsWith(thisMonth)))}</strong><span>Gym days this month</span></div><div class="stat"><strong>${sessions.reduce((a,s)=>a+C.completed(s),0)}</strong><span>Total sets logged</span></div></div>
       <div class="home-columns"><section><div class="section-head"><h2>This week</h2><a class="text-link" href="#calendar">Open calendar ↗</a></div><div class="week-strip">${Array.from({length:7},(_,i)=>{let d=new Date(week);d.setDate(d.getDate()+i);const key=C.dayKey(d);return `<button class="week-day ${key===C.dayKey()?'today':''} ${sessions.some(s=>s.date===key)?'trained':''}" data-action="day" data-date="${key}" aria-label="${fmt(key,{weekday:'long',month:'long',day:'numeric'})}${sessions.some(s=>s.date===key)?', workout logged':''}"><span>${d.toLocaleDateString(undefined,{weekday:'short'})}</span><strong>${d.getDate()}</strong><i class="dot"></i></button>`}).join('')}</div><div class="section-head"><h2>Your split</h2><a class="text-link" href="#workouts">See all ↗</a></div>${routineCards()}</section>
       <section><div class="section-head"><h2>Recent sessions</h2><span class="muted small">${sessions.length} total</span></div>${sessions.slice(0,5).map(sessionRow).join('')||'<div class="empty"><strong>Your first session starts here.</strong>Finish a workout to add it to your calendar.</div>'}<div class="notice" style="margin-top:18px">Small, steady progress. Your last logged weights carry into each new session.</div></section></div>`;
@@ -151,12 +192,18 @@
   function render(){
     unmountRecovery?.();
     unmountRecovery = undefined;
+    clearInterval(windowInterval);
+    windowKey = undefined;
     const hash=location.hash.slice(1)||'today',route=hash.split('/')[0];
     document.querySelectorAll('[data-nav]').forEach(a=>{const active=a.dataset.nav===(route==='detail'?'calendar':route==='session'?'workouts':route);a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
     if (route === 'recovery') {
       unmountRecovery = window.GymRecoveryView.mount($('#app'), { sessions: state.sessions, draft: state.draft, workouts: W, core: C, esc, fmt, loggedLoad, difficultyTag });
     } else {
       $('#app').innerHTML=route==='calendar'?calendar():route==='workouts'?workouts():route==='session'?session():route==='detail'?detail(decodeURIComponent(hash.slice(7))):route==='settings'?settings():home();
+    }
+    if ($('#training-window')) {
+      updateTrainingWindow();
+      windowInterval = setInterval(updateTrainingWindow, 1000);
     }
     document.title=(route==='session'&&state.draft?state.draft.routine:cap(route))+' · Gym Companion';
   }
@@ -177,6 +224,8 @@
     try{
       if(a==='start')return await start(b.dataset.routine,b.dataset.date||startDate);
       if(a==='resume')return go('session');
+      if(a==='window-edit')return editTrainingWindow();
+      if(a==='window-cancel')return $('#window-dialog').close();
       if(a==='cardio-activity'&&d&&C.isCardio(d)){d.activeCardio=Number(b.dataset.index);save();$('#cardio-activity-panel').innerHTML=cardioActivityPanel(d);return}
       if(a==='cardio-complete'&&d&&C.isCardio(d)){C.toggleCardio(d,d.activeCardio);save();$('#cardio-activity-panel').innerHTML=cardioActivityPanel(d);return}
       if(a==='weight-mode'&&d){const i=Number(b.dataset.index),j=Number(b.dataset.set),set=d.exercises[i].sets[j];if(C.setOwner(d.exercises[i],j)?.name&&C.setOwner(d.exercises[i],j).name!==d.exercises[i].name)return;if(b.dataset.mode==='bw'){set.loadBeforeBW=set.weight;set.weight='BW';delete set.plateLoad}else{set.weight=set.loadBeforeBW||'';if(!set.weight&&set.done)set.done=false}save();refreshExerciseList(i);return}
@@ -231,6 +280,25 @@
     if(field==='notes'){d.notes=el.value;save()}
   });
   document.addEventListener('change',event=>{const el=event.target;if(el.dataset.input==='date'&&state.draft){if(!C.validDate(el.value)||el.value>C.dayKey()){el.value=state.draft.date;toast('Choose today or an earlier workout date.');return}state.draft.date=el.value;save();render()}});
+  $('#window-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const plan = { days: T.DAYS.map((_, index) => form.get('day' + index)), start: form.get('start'), end: form.get('end') };
+    if (T.normalize(plan) !== plan) {
+      $('#window-error').textContent = 'Choose an end time later than the start on the same day.';
+      return;
+    }
+    const previous = state.settings.trainingWindow;
+    state.settings.trainingWindow = plan;
+    if (!save()) {
+      state.settings.trainingWindow = previous;
+      $('#window-error').textContent = 'Could not save the schedule on this device.';
+      return;
+    }
+    $('#window-dialog').close();
+    updateTrainingWindow();
+    $('#training-window .window-edit')?.focus();
+  });
   $('#import-file').addEventListener('change',async event=>{
     const file=event.target.files[0];event.target.value='';if(!file)return;
     try{if(file.size>15000000)throw Error('Backup is too large. Choose a file smaller than 15 MB.');const imported=C.validateBackup(JSON.parse(await file.text()),W),incoming=imported.sessions.filter(s=>!state.sessions.some(old=>old.id===s.id));
@@ -242,7 +310,7 @@
   window.addEventListener('hashchange',()=>{render();window.scrollTo({top:0,behavior:'instant'})});
   window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;if(location.hash==='#settings')render()});
   function connection(){const el=$('#connection');el.textContent=navigator.onLine?'On your device':'Offline';el.title='Workout data is saved locally in this browser.'}
-  window.addEventListener('online',connection);window.addEventListener('offline',connection);document.addEventListener('visibilitychange',()=>{if(!$('#timer').hidden)tickRest()});
+  window.addEventListener('online',connection);window.addEventListener('offline',connection);document.addEventListener('visibilitychange',()=>{if(!$('#timer').hidden)tickRest();if(!document.hidden)updateTrainingWindow()});
   // Avoid overwriting a newer session from another tab with this tab's stale state.
   window.addEventListener('storage',event=>{if(event.key===KEY){try{state=event.newValue?C.validateBackup(JSON.parse(event.newValue),W):C.emptyState();state.settings??={autoRest:true};state.legacyDrafts??={};C.upgradeDraft(state.draft,W);render();toast('Updated from another open tab.')}catch{warning('Data changed in another tab and could not be read. Export your data before reloading.');blocked=true}}});
   if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{console.info('Offline support unavailable in this browser context.')})});
