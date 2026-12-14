@@ -81,6 +81,27 @@
   }
   function setOwner(e,round){return exerciseRecords(e).find(r=>r.data.sets[round].done)}
   function roundComplete(s,round){return hasSuperset(s)&&!!setOwner(s.exercises[4],round)&&!!setOwner(s.exercises[5],round)}
+  function nextSet(session){
+    if(isCardio(session))return null;
+    for(const block of exerciseBlocks(session)){
+      for(let round=0;round<3;round++){
+        for(const index of block){
+          if(!setOwner(session.exercises[index],round))return {index,round};
+        }
+      }
+    }
+    return null;
+  }
+  function canRepeat(exercise,round){
+    return round>0 && round<3 && exercise.sets[round-1].done && !setOwner(exercise,round);
+  }
+  function repeatSet(session,index,round){
+    const exercise=session.exercises[index];
+    if(!canRepeat(exercise,round))return false;
+    const previous=exercise.sets[round-1];
+    exercise.sets[round]={...structuredClone(previous),done:false};
+    return true;
+  }
   function toggleSet(s,index,round){
     const e=s.exercises[index],owner=setOwner(e,round);
     if(owner){owner.data.sets[round].done=false;return false}
@@ -164,6 +185,6 @@
       if(hasData)state.legacyDrafts[k]=d;
     });return state;
   }
-  root.GymCore={ORDER,ROUTINES,CARDIO_ACTIVITIES,PLATES,plateTotal,plateRecipe,applyPlateLoad,LEVELS,MOODS,isCardio,isBodyWeight,formatLoad,latestRoutine,previousExercise,validSpeed,validMinutes,cardioMinutes,toggleCardio,dayKey,validDate,id,emptyState,completed,uniqueDays,latestFor,startSession,exerciseSpec,exerciseOptions,exerciseRecords,setOwner,roundComplete,toggleSet,swapExercise,hasSuperset,prepareSession,exerciseBlocks,moveExercise,upgradeDraft,validateSession,validateBackup,mergeSessions,migrateLegacy};
+  root.GymCore={ORDER,ROUTINES,CARDIO_ACTIVITIES,PLATES,plateTotal,plateRecipe,applyPlateLoad,LEVELS,MOODS,isCardio,isBodyWeight,formatLoad,latestRoutine,previousExercise,validSpeed,validMinutes,cardioMinutes,toggleCardio,dayKey,validDate,id,emptyState,completed,uniqueDays,latestFor,startSession,exerciseSpec,exerciseOptions,exerciseRecords,setOwner,roundComplete,nextSet,canRepeat,repeatSet,toggleSet,swapExercise,hasSuperset,prepareSession,exerciseBlocks,moveExercise,upgradeDraft,validateSession,validateBackup,mergeSessions,migrateLegacy};
   if(typeof module!=='undefined')module.exports=root.GymCore;
 })(typeof window!=='undefined'?window:globalThis);
