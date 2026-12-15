@@ -1,15 +1,14 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080808"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0c0e"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Your four-day split, gym calendar, and personal training journal.">
-<link rel="manifest" href="manifest.json?v=4.11"><link rel="icon" href="icons/icon-yellow-192.png"><link rel="apple-touch-icon" href="icons/icon-yellow-192.png">
-<link rel="stylesheet" href="styles.css?v=4.11"><title>Gym Companion</title>
+<meta name="description" content="Plan your next lift, cardio or rest day with a personalized workout window, interactive muscle recovery map and private training log.">
+<link rel="manifest" href="manifest.json?v=5.0"><link rel="icon" href="icons/gym-192.png"><link rel="apple-touch-icon" href="icons/gym-192.png">
+<link rel="preload" href="assets/barlow-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=5.0"><title>Gym Companion</title>
 </head><body>
-<header class="app-header"><a href="#today" class="brand" aria-label="Gym Companion home"><span class="brand-mark"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M6.5 5H4.8A1.3 1.3 0 0 0 3.5 6.3v11.4A1.3 1.3 0 0 0 4.8 19h1.7a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1Zm11 0h1.7a1.3 1.3 0 0 1 1.3 1.3v11.4a1.3 1.3 0 0 1-1.3 1.3h-1.7a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM1 9v6M23 9v6"/></svg></span><span>Gym <b>Companion</b></span></a><span id="connection" class="connection">On your device</span></header>
-<div id="storage-warning" class="warning" hidden></div>
-<main id="app"></main>
+<header class="app-header"><div class="topbar"><a href="#today" class="brand" aria-label="Gym Companion home"><svg viewBox="0 0 44 32" width="40" height="32" aria-hidden="true" fill="currentColor"><path d="M12 2H27L23 10H16L10 22H14L16 18H13L16 12H23L14 30H0ZM30 2H44L40 10H34L28 22H35L31 30H16Z"/></svg><span>Gym <b>Companion</b></span></a>
 <nav class="bottom-nav" aria-label="Main navigation">
 <a href="#today" data-nav="today"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg>Today</a>
 <a href="#workouts" data-nav="workouts"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M6.5 5H4.8A1.3 1.3 0 0 0 3.5 6.3v11.4A1.3 1.3 0 0 0 4.8 19h1.7a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1Zm11 0h1.7a1.3 1.3 0 0 1 1.3 1.3v11.4a1.3 1.3 0 0 1-1.3 1.3h-1.7a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM1 9v6M23 9v6"/></svg>Workouts</a>
@@ -17,6 +16,26 @@
 <a href="#recovery" data-nav="recovery"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 12.6 12 21l-8.8-8.4C-2 6.8 5 0 10.3 4.3L12 6l1.7-1.7C19 0 26 6.8 20.8 12.6ZM3 12h5l2-3.5 3 7 2-3.5h6"/></svg>Recovery</a>
 <a href="#settings" data-nav="settings"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11a1 1 0 1 1 0 2 1 1 0 0 1 0-2Zm7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2Zm7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z"/></svg>More</a>
 </nav>
+<div class="header-actions">
+<span id="connection" class="connection">On device</span>
+<button data-action="share-open" title="Share Gym Companion" aria-label="Share Gym Companion"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M6 11H4v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9h-2"/></svg></button>
+<button data-action="reminders-open" title="Phone reminders" aria-label="Reminders"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5ZM10 20a2 2 0 0 0 4 0M12 2v1"/></svg></button>
+</div></div></header>
+<div id="demo-banner" hidden><strong>Demo</strong><span>Sample sessions reset on reload</span><label>Log
+<select aria-label="Demo workout history" id="demo-choice">
+  <option value="1">Split rotation</option>
+  <option value="alternate">Tired legs</option>
+  <option value="cardio">Tired forearms</option>
+  <option value="rest">Full-body fatigue</option>
+</select></label><a href="./#today">Exit demo ↗</a></div>
+<dialog id="compare-dialog" aria-labelledby="compare-title"></dialog>
+<dialog id="share-dialog" aria-labelledby="share-title"><div class="plate-dialog-head"><h2 id="share-title">Share Gym Companion</h2><button data-action="share-close" aria-label="Close share dialog">✕</button></div>
+<p class="muted">Share a link to the app. Your personal log stays on this device.</p>
+<div class="share-tabs"><button data-action="link-type" data-mode="app" aria-pressed="true">App</button><button data-action="link-type" data-mode="demo" aria-pressed="false">Sample demo</button></div>
+<input id="share-url" readonly aria-label="Shareable link"><p id="share-note" class="small muted" role="status"></p><div class="dialog-actions"><button data-action="copy-link" class="secondary">Copy link</button><button data-action="native-share" class="primary">Share <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M6 11H4v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9h-2"/></svg></button></div>
+</dialog>
+<div id="storage-warning" class="warning" hidden></div>
+<main id="app"></main>
 <aside id="timer" class="rest-timer" hidden aria-label="Rest timer"><div><span class="eyebrow">REST</span><strong id="timer-time" role="timer">00:00</strong></div><div class="timer-controls"><button data-action="timer-add" aria-label="Add 30 seconds">+30s</button><button data-action="timer-toggle" id="timer-toggle">Pause</button><button data-action="timer-stop" aria-label="Close rest timer">✕</button></div></aside>
 <div id="toast" class="toast" role="status" hidden></div>
 <dialog id="confirm-dialog"><form method="dialog"><h2 id="confirm-title"></h2><p id="confirm-copy" class="muted"></p><div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button value="confirm" id="confirm-yes" class="primary">Continue</button></div></form></dialog>
@@ -36,7 +55,7 @@
 <dialog id="window-dialog" aria-labelledby="window-title">
   <form id="window-form">
     <h2 id="window-title">Weekly workout schedule</h2>
-    <p class="muted small">Choose the workout type for each day. The same local time window applies to all training days.</p>
+    <p class="muted small">Set a preferred activity for each day. Recovery estimates may suggest a different split, cardio or rest. Times are local.</p>
     <div id="window-days" class="window-days"></div>
     <div class="window-hours"><label for="window-start">Opens at<input id="window-start" name="start" type="time" required></label><label for="window-end">Closes at<input id="window-end" name="end" type="time" required></label></div>
     <p id="window-error" role="alert"></p>
@@ -46,7 +65,7 @@
 <dialog id="reminder-dialog" aria-labelledby="reminder-title">
   <form>
     <h2 id="reminder-title">Phone reminders</h2>
-    <p class="muted small">Get an alert when your cardio or weights window opens and before it closes if you still need to log it. The service receives your schedule and today’s completion status. Save workouts online so reminders can update.</p>
+    <p class="muted small">Optional reminders follow your weekly schedule. They require a configured reminder service and phone permission. Only your schedule and today’s completion status are shared with the service, along with delivery details.</p>
     <div class="reminder-fields">
       <label>Reminder service URL<input name="service" type="url" placeholder="https://…" required></label>
       <label>Setup code<input name="code" type="password" autocomplete="off" maxlength="128"></label>
@@ -57,5 +76,5 @@
     <div class="dialog-actions"><button type="button" class="secondary" data-reminder-close>Close</button><button type="submit" class="primary">Enable phone reminders</button></div>
   </form>
 </dialog>
-<script src="workouts.js?v=4.11"></script><script src="core.js?v=4.11"></script><script src="recovery.js?v=4.11"></script><script src="body-model.js?v=4.11"></script><script src="recovery-view.js?v=4.11"></script><script src="training-window.js?v=4.11"></script><script src="phone-reminders.js?v=4.11"></script><script src="app.js?v=4.11"></script>
+<script src="workouts.js?v=5.0"></script><script src="core.js?v=5.0"></script><script src="recovery.js?v=5.0"></script><script src="body-model.js?v=5.0"></script><script src="recovery-view.js?v=5.0"></script><script src="training-window.js?v=5.0"></script><script src="phone-reminders.js?v=5.0"></script><script src="app.js?v=5.0"></script>
 </body></html>

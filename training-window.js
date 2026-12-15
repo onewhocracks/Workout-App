@@ -16,7 +16,9 @@
     if (type === 'rest') return null;
     const date = core.dayKey(day);
     const logged = sessions.some(session => session.date === date && session.finishedAt &&
-      (type === 'cardio' ? core.isCardio(session) && core.cardioMinutes(session) > 0 : !core.isCardio(session) && core.completed(session) > 0));
+      (core.isCardio(session)
+        ? core.cardioMinutes(session) > 0 && (type === 'cardio' || session.replacesWeightsOn === date)
+        : type === 'weights' && core.completed(session) > 0));
     return { type, date, logged, start: +new Date(`${date}T${plan.start}:00`), end: +new Date(`${date}T${plan.end}:00`) };
   }
 
@@ -42,7 +44,23 @@
     return { days, time };
   }
 
-  const api = { DAYS, TYPES, DEFAULT, normalize, getWindow, formatClock };
+  function advise(plan, sessions, workouts, core, recovery, now = new Date()) {
+    plan = normalize(plan);
+    const window = getWindow(plan, sessions, core, now);
+    const next = recovery.recommend(sessions, workouts, core, window.current, +now);
+    // Planned days off stay visible with a separate preview of the next training slot.
+    const off = !window.today;
+    const pick = off ? recovery.recommend(sessions, workouts, core, null, +now) : next;
+    const current = window.current;
+    const opensToday = current?.date === core.dayKey(now);
+    const boundary = +new Date(now.getFullYear(), now.getMonth(), now.getDate()+1);
+    const candidate = pick.candidates.find(item => item.routine === pick.routine);
+    const waitUntil = candidate?.readyAt > +now ? candidate.readyAt : null;
+    const refreshAt = Math.min(boundary, window.status === 'open' ? current.end : current?.start ?? Infinity,
+      next.nextAt ?? Infinity, pick.nextAt ?? Infinity, waitUntil ?? Infinity);
+    return {...window, pick, next, off, opensToday, refreshAt, waitUntil};
+  }
+  const api = { DAYS, TYPES, DEFAULT, normalize, getWindow, formatClock, advise };
   if (typeof module !== 'undefined') module.exports = api;
   else root.GymTrainingWindow = api;
 })(typeof window !== 'undefined' ? window : globalThis);

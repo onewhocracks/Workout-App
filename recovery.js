@@ -112,7 +112,85 @@
     return [...moves.values()].sort((a, b) => Number(!!a.remaining) - Number(!!b.remaining) || Number(b.direct) - Number(a.direct));
   }
 
-  const api = { HOUR, MUSCLES, EXERCISES, analyze, exposureTime, windowHours, workoutOptions };
+  // Evaluate the next scheduled slot with the data available now. Future slots
+  // use their opening time, while an open slot advances with the live clock.
+  // Unknown muscles never imply measured recovery and do not veto a split.
+  function recommend(sessions, workouts, core, current, now = Date.now()) {
+    const today = core.dayKey(new Date(now));
+    const at = Math.max(+now, current?.start ?? +now);
+    const date = current?.date || core.dayKey(new Date(at));
+    const saved = sessions.filter(s => s.finishedAt && s.date <= today &&
+      (core.isCardio(s) ? core.cardioMinutes(s) > 0 : core.completed(s) > 0));
+    const { muscles } = analyze(saved, workouts, core, +now);
+    const latest = saved.filter(s => !core.isCardio(s)).sort((a, b) =>
+      b.date.localeCompare(a.date) || b.finishedAt.localeCompare(a.finishedAt))[0];
+    const order = core.ORDER;
+    const start = (order.indexOf(latest?.routine) + 1) % order.length;
+    const rotation = order[start];
+
+    // These are overlaps with the default exercise list. The log itself
+    // reflects the exact variants performed, including partially saved sets.
+    function candidate(routine, groupIds) {
+      const ids = [...new Set(groupIds)];
+      const blocked = ids.filter(id => muscles[id].readyAt > at)
+        .sort((a, b) => muscles[b].readyAt - muscles[a].readyAt);
+      const readyAt = Math.max(0, ...ids.map(id => muscles[id].readyAt));
+      return {
+        routine, type: routine === 'Cardio' ? 'cardio' : 'weights',
+        available: !blocked.length, readyAt, remaining: Math.max(0, readyAt - at),
+        muscles: ids, blocked, unknown: ids.filter(id => !muscles[id].limit)
+      };
+    }
+    const lifts = order.map(name => candidate(name, workouts[name].exercises.flatMap(move => {
+      const { direct, supporting } = EXERCISES[move.name];
+      return [...direct, ...supporting];
+    })));
+    // Cardio has no invented recovery duration. Use existing leg strength
+    // windows to decide whether to suggest it as an alternative.
+    const cardio = candidate('Cardio', ['quads', 'hamstrings', 'glutes', 'calves']);
+    const candidates = [...lifts, cardio];
+    const future = Object.values(muscles).map(m => m.readyAt).filter(t => t > at);
+    const nextAt = future.length ? Math.min(...future) : null;
+    const rest = { type: 'rest', routine: 'Rest' };
+    function pick(choice, key, reason) {
+      return { type: choice.type, routine: choice.routine, key, reason, at, rotation, candidates, nextAt };
+    }
+    if (!current || current.type === 'rest') {
+      return pick(rest, 'scheduled-rest', 'No workout is scheduled for this window.');
+    }
+    const logged = type => saved.some(s => s.date === date && core.isCardio(s) === (type === 'cardio'));
+    if (current.logged || logged(current.type)) {
+      return pick(rest, 'logged', 'You already logged the scheduled workout.');
+    }
+    if (+now >= current.end) {
+      return pick(rest, 'closed', 'This workout window has closed.');
+    }
+    const leg = MUSCLES[cardio.blocked[0]];
+    if (current.type === 'cardio') {
+      if (leg) return pick(rest, 'leg-rest', `${leg} are still in a recovery window that overlaps cardio.`);
+      return pick(cardio, 'scheduled-cardio', 'Cardio is scheduled. No logged leg recovery windows overlap.');
+    }
+    const preferred = lifts[start];
+    const match = [...lifts.slice(start), ...lifts.slice(0, start)].find(item => item.available);
+    if (match) {
+      if (!latest) return pick(match, 'first-lift', 'Start your rotation here. Saved sets will guide future picks.');
+      if (match === preferred) {
+        return pick(match, 'rotation', `${rotation} is next in rotation. No logged recovery windows overlap.`);
+      }
+      const id = preferred.blocked[0];
+      const verb = ['chest', 'core', 'lowerBack'].includes(id) ? 'is' : 'are';
+      return pick(match, 'alternate', `${MUSCLES[id]} ${verb} still recovering. ${match.routine} avoids that overlap.`);
+    }
+    if (logged('cardio')) {
+      return pick(rest, 'cardio-logged', 'Cardio is logged and all four splits still have recovery conflicts.');
+    }
+    if (leg) return pick(rest, 'recovery-rest', `All four splits overlap recovery windows. ${leg} are still recovering too.`);
+    const common = preferred.blocked.find(id => lifts.every(item => item.blocked.includes(id)));
+    const overlap = common ? `${MUSCLES[common]} are recovering and all four splits use them.` : 'All four splits overlap recovery windows.';
+    return pick(cardio, 'cardio-fallback', `${overlap} Consider an easy walk.`);
+  }
+
+  const api = { HOUR, MUSCLES, EXERCISES, analyze, exposureTime, windowHours, workoutOptions, recommend };
   if (typeof module !== 'undefined') module.exports = api;
   else root.GymRecovery = api;
 })(typeof window !== 'undefined' ? window : globalThis);

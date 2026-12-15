@@ -1,6 +1,6 @@
-const CACHE='gym-companion-v4-11';
-const ASSETS=['./','./index.html','./styles.css?v=4.11','./workouts.js?v=4.11','./core.js?v=4.11','./recovery.js?v=4.11','./body-model.js?v=4.11','./recovery-view.js?v=4.11','./training-window.js?v=4.11','./phone-reminders.js?v=4.11','./app.js?v=4.11','./manifest.json?v=4.11','./icons/icon-yellow-192.png','./icons/icon-yellow-512.png'];
-self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(asset=>new Request(asset,{cache:'reload'})))).then(()=>self.skipWaiting()))});
+const CACHE='gym-companion-v5-0';
+const ASSETS=['./','./index.html','./styles.css?v=5.0','./workouts.js?v=5.0','./core.js?v=5.0','./recovery.js?v=5.0','./body-model.js?v=5.0','./recovery-view.js?v=5.0','./training-window.js?v=5.0','./phone-reminders.js?v=5.0','./app.js?v=5.0','./manifest.json?v=5.0','./icons/gym-192.png','./icons/gym-512.png','./assets/training.avif','./assets/barlow-800.woff2'];
+self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(asset=>new Request(asset,{cache:asset==='./'||asset==='./index.html'?'reload':'force-cache'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('gym-companion-')||k.startsWith('workout-companion-'))&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('push', event => {
   let message;
@@ -8,7 +8,7 @@ self.addEventListener('push', event => {
   if (typeof message?.title !== 'string' || typeof message.body !== 'string') return;
   event.waitUntil(self.registration.showNotification(message.title, {
     body: message.body, tag: message.tag,
-    icon: new URL('icons/icon-yellow-192.png', self.registration.scope).href
+    icon: new URL('icons/gym-192.png', self.registration.scope).href
   }));
 });
 self.addEventListener('notificationclick', event => {
@@ -24,13 +24,18 @@ self.addEventListener('notificationclick', event => {
 self.addEventListener('fetch',event=>{
   const request=event.request,url=new URL(request.url);
   if(request.method!=='GET'||url.origin!==self.location.origin)return;
-  const known=ASSETS.some(asset=>new URL(asset,self.registration.scope).pathname===url.pathname);
+  const known=ASSETS.some(asset=>new URL(asset,self.registration.scope).href===url.href);
   if(!known&&request.mode!=='navigate')return;
-  // Fetch fresh app files when online. Keep the last complete app available offline.
-  event.respondWith(fetch(request,{cache:'no-cache'}).then(async response=>{
-    if(response.ok&&response.type!=='opaqueredirect'&&(response.headers.get('content-type')||'').includes(request.mode==='navigate'?'text/html':url.pathname.endsWith('.js')?'javascript':url.pathname.endsWith('.css')?'text/css':url.pathname.endsWith('.json')?'json':'image/')){
-      const cache=await caches.open(CACHE);await cache.put(request,response.clone());
+  // Only the HTML needs an online update check. Versioned assets are immutable per release.
+  event.respondWith((async()=>{
+    if(known&&request.mode!=='navigate'){
+      const asset=await caches.match(request);
+      if(asset)return asset;
     }
-    return response;
-  }).catch(async()=>{const cached=await caches.match(request);if(cached)return cached;if(request.mode==='navigate')return (await caches.match('./index.html'))||Response.error();return Response.error()}));
+    try {
+      const response=await fetch(request,{cache:'no-cache'});
+      if(response.ok||request.mode!=='navigate'||response.status<500)return response;
+    } catch {}
+    return (await caches.match(request))||(request.mode==='navigate'&&await caches.match('./index.html'))||Response.error();
+  })());
 });
